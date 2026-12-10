@@ -1,0 +1,5 @@
+dist/
+*.sqlite
+*.sqlite-*
+.edge-test/
+*.tar.gz
