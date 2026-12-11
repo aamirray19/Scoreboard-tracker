@@ -1,5 +1,9 @@
-dist/
 *.sqlite
 *.sqlite-*
 .edge-test/
-*.tar.gz
+.npm-cache/
+node_modules/
+.vercel/
+.env*
+!.env.example
+WhatsApp Image*.jpeg

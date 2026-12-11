@@ -1,11 +1,16 @@
 export const colours = ['jade', 'navy', 'violet', 'coral', 'amber', 'teal'];
-export const statLabels = { goals: 'Goals', tackles: 'Tackles', interceptions: 'Interceptions', blocks: 'Blocks', saves: 'Saves', penaltySaves: 'Penalty saves' };
+export const statLabels = {
+  goals: 'Goals', defense: 'Defense', saves: 'Saves',
+  assists: 'Assists', yellowCards: 'Yellow Cards', redCards: 'Red Cards',
+};
+export const maxStatCount = 9999;
 export const categories = {
   attack: { name: 'Top Scorer', fields: ['goals'] },
-  defence: { name: 'Best Defender', fields: ['tackles', 'interceptions', 'blocks'] },
-  keeper: { name: 'Best Goalkeeper', fields: ['saves', 'penaltySaves'] },
+  defence: { name: 'Best Defender', fields: ['defense'] },
+  keeper: { name: 'Best Goalkeeper', fields: ['saves'] },
 };
-export const defaultRules = Object.freeze({ win: 3, draw: 1, loss: 0, goals: 5, tackles: 1, interceptions: 1, blocks: 2, saves: 1, penaltySaves: 3 });
+export const defaultRules = Object.freeze({ win: 3, draw: 1, loss: 0, goals: 5, defense: 1, saves: 1 });
+const tournamentVersion = 2;
 export const identifier = () => crypto.randomUUID();
 export const normal = value => value.trim().toLowerCase();
 export const whole = (value, max = 999) => Number.isInteger(value) && value >= 0 && value <= max;
@@ -14,7 +19,44 @@ const validId = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.te
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 export function emptyTournament() {
-  return { version: 1, name: 'My Tournament', sample: false, rules: { ...defaultRules }, teams: [], players: [], fixtures: [] };
+  return { version: tournamentVersion, name: 'CPL', sample: false, rules: { ...defaultRules }, teams: [], players: [], fixtures: [] };
+}
+
+function upgradeReport(report) {
+  if (!report) return report;
+  const combinedFields = {
+    goals: ['goals'],
+    defense: ['tackles', 'interceptions', 'blocks'],
+    saves: ['saves', 'penaltySaves'],
+  };
+  const players = Object.fromEntries(Object.entries(report.players).map(([id, stats]) => {
+    const merged = {};
+    for (const [key, fields] of Object.entries(combinedFields)) {
+      const counts = fields.map(field => stats[field]).filter(count => count != null);
+      if (counts.length) merged[key] = counts.reduce((total, count) => total + count, 0);
+    }
+    return [id, merged];
+  }));
+  return { ...report, players };
+}
+
+export function upgradeTournament(state) {
+  const legacyStats = state?.version === 1;
+  if (!legacyStats && !state?.fixtures?.some(match => Object.hasOwn(match, 'pitch'))) return state;
+  const fixtures = state.fixtures.map(({ pitch, ...match }) => legacyStats ? {
+    ...match,
+    report: upgradeReport(match.report),
+    draft: upgradeReport(match.draft),
+    history: match.history.map(entry => ({ ...entry, report: upgradeReport(entry.report) })),
+  } : match);
+  if (!legacyStats) return { ...state, fixtures };
+  const { win, draw, loss, goals, tackles, saves } = state.rules;
+  return {
+    ...state,
+    version: tournamentVersion,
+    rules: { win, draw, loss, goals, defense: tackles, saves },
+    fixtures,
+  };
 }
 
 function splitCsv(input) {
@@ -95,6 +137,8 @@ export function importRoster(state, rows) {
   return next;
 }
 
+export const fixtureReady = match => Boolean(match.home && match.away);
+
 export function fixtureConflict(candidate, fixtures) {
   const kickoff = value => Date.parse(value + ':00Z');
   const start = kickoff(candidate.kickoff);
@@ -103,16 +147,16 @@ export function fixtureConflict(candidate, fixtures) {
     if (match.id === candidate.id) continue;
     const otherStart = kickoff(match.kickoff);
     if (start >= otherStart + match.duration * 60_000 || otherStart >= end) continue;
-    if ([match.home, match.away].some(id => id === candidate.home || id === candidate.away)) return 'A team already has an overlapping fixture.';
-    if (normal(match.pitch) === normal(candidate.pitch)) return 'This pitch already has an overlapping fixture.';
+    if ([match.home, match.away].some(id => id && (id === candidate.home || id === candidate.away))) return 'A team already has an overlapping fixture.';
   }
   return '';
 }
 
-export function standings(state) {
-  const table = new Map(state.teams.map(team => [team.id, { ...team, played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, points: 0 }]));
+export function standings(state, group) {
+  const clubs = group === undefined ? state.teams : state.teams.filter(team => (team.group ?? null) === group);
+  const table = new Map(clubs.map(team => [team.id, { ...team, played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, points: 0 }]));
   for (const match of state.fixtures) {
-    if (!match.report) continue;
+    if (!match.report || match.knockout || !table.has(match.home) || !table.has(match.away)) continue;
     const { homeGoals, awayGoals } = match.report;
     for (const [id, scored, conceded] of [[match.home, homeGoals, awayGoals], [match.away, awayGoals, homeGoals]]) {
       const row = table.get(id);
@@ -164,6 +208,7 @@ export function leaderboard(state, category) {
 }
 
 export function validateReport(report, fixture, state, complete) {
+  if (!fixtureReady(fixture)) return 'Set both teams before recording a report.';
   if (!record(report) || !record(report.players)) return 'The report is invalid.';
   for (const key of ['homeGoals', 'awayGoals']) {
     if (!(report[key] === null && !complete) && !whole(report[key], 99)) return 'Enter a final score from 0 to 99 for each team.';
@@ -173,7 +218,7 @@ export function validateReport(report, fixture, state, complete) {
   for (const [id, stats] of Object.entries(report.players)) {
     const player = playersById.get(id);
     if (!player || !goals.has(player.teamId) || !record(stats)) return 'The report includes a player outside these squads.';
-    if (Object.entries(stats).some(([key, value]) => !Object.hasOwn(statLabels, key) || !whole(value))) return 'Enter whole numbers from 0 to 999 for player stats.';
+    if (Object.entries(stats).some(([key, value]) => !Object.hasOwn(statLabels, key) || !whole(value, maxStatCount))) return 'Enter whole numbers from 0 to ' + maxStatCount + ' for player stats.';
     goals.set(player.teamId, goals.get(player.teamId) + (stats.goals ?? 0));
   }
   if (complete && (goals.get(fixture.home) > report.homeGoals || goals.get(fixture.away) > report.awayGoals)) {
@@ -183,12 +228,14 @@ export function validateReport(report, fixture, state, complete) {
 }
 
 export function validateState(state) {
-  if (!record(state) || state.version !== 1 || !validText(state.name, 80) || typeof state.sample !== 'boolean') return 'The tournament details are invalid.';
+  if (!record(state) || !validText(state.name, 80) || typeof state.sample !== 'boolean') return 'The tournament details are invalid.';
+  if (state.version !== tournamentVersion) return 'Reload CPL to use the current scoring rules.';
   if (!record(state.rules) || Object.keys(defaultRules).some(key => !Number.isInteger(state.rules[key]) || Math.abs(state.rules[key]) > 100)) return 'Point values must be whole numbers from −100 to 100.';
   if (!Array.isArray(state.teams) || !Array.isArray(state.players) || !Array.isArray(state.fixtures)) return 'The tournament records are invalid.';
   const teams = new Set(), names = new Set(), players = new Set(), fixtures = new Set();
   for (const team of state.teams) {
     if (!record(team) || !validId(team.id) || teams.has(team.id) || !validText(team.name, 70) || names.has(normal(team.name)) || !colours.includes(team.colour)) return 'The team records contain an invalid or duplicate team.';
+    if (team.group != null && (typeof team.group !== 'string' || !/^[A-Z]$/.test(team.group))) return 'The team records contain an invalid group.';
     teams.add(team.id);
     names.add(normal(team.name));
   }
@@ -197,7 +244,10 @@ export function validateState(state) {
     players.add(player.id);
   }
   for (const match of state.fixtures) {
-    if (!record(match) || !validId(match.id) || fixtures.has(match.id) || !teams.has(match.home) || !teams.has(match.away) || match.home === match.away || !validText(match.pitch, 80) || !whole(match.duration, 600) || match.duration < 1 || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(match.kickoff) || !Number.isFinite(Date.parse(match.kickoff + ':00Z')) || !Array.isArray(match.history)) return 'The fixture records contain an invalid fixture.';
+    if (!record(match) || !validId(match.id) || fixtures.has(match.id) || !whole(match.duration, 600) || match.duration < 1 || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(match.kickoff) || !Number.isFinite(Date.parse(match.kickoff + ':00Z')) || !Array.isArray(match.history)) return 'The fixture records contain an invalid fixture.';
+    if (match.knockout !== undefined && (!record(match.knockout) || !['label', 'homeFrom', 'awayFrom'].every(key => validText(match.knockout[key], 80)))) return 'The knockout slot details are invalid.';
+    const validSide = id => teams.has(id) || (match.knockout && id === null);
+    if (!validSide(match.home) || !validSide(match.away) || (match.home && match.home === match.away)) return 'The fixture teams are invalid.';
     fixtures.add(match.id);
     for (const [report, complete] of [[match.report, true], [match.draft, false]]) {
       if (report === null) continue;

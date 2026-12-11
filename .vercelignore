@@ -1,0 +1,11 @@
+.git/
+.env*
+*.sqlite*
+*.jpeg
+*.jpg
+*.png
+.edge-test/
+.npm-cache/
+node_modules/
+*.test.mjs
+scripts/

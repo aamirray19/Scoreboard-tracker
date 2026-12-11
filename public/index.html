@@ -3,9 +3,9 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Your private football tournament workspace.">
+    <meta name="description" content="CPL football fixtures, results, standings, and player awards.">
     <meta name="theme-color" content="#102c25">
-    <title>Touchline | Tournament desk</title>
+    <title>CPL | Tournament desk</title>
     <link rel="stylesheet" href="/style.css">
     <script type="module" src="/app.mjs"></script>
   </head>
@@ -15,22 +15,25 @@
       <aside class="sidebar">
         <a class="brand" href="#overview">
           <span class="brand-mark" aria-hidden="true"><i></i></span>
-          <span>Touchline<small>TOURNAMENT DESK</small></span>
+          <span>CPL<small>TOURNAMENT DESK</small></span>
         </a>
         <nav class="nav" aria-label="Main navigation">
           <a href="#overview" data-page="overview"><span class="symbol" aria-hidden="true">⌘</span>Overview</a>
-          <a href="#teams" data-page="teams"><span class="symbol" aria-hidden="true">♙</span>Teams &amp; players</a>
+          <a href="#teams" data-page="teams" data-admin-only hidden><span class="symbol" aria-hidden="true">♙</span>Teams &amp; players</a>
           <a href="#fixtures" data-page="fixtures"><span class="symbol" aria-hidden="true">▦</span>Fixtures</a>
           <a href="#standings" data-page="standings"><span class="symbol" aria-hidden="true">≡</span>Standings</a>
           <a href="#awards" data-page="awards"><span class="symbol" aria-hidden="true">☆</span>Player awards</a>
-          <a href="#settings" data-page="settings"><span class="symbol" aria-hidden="true">⚙</span>Scoring rules</a>
+          <a href="#settings" data-page="settings" data-admin-only hidden><span class="symbol" aria-hidden="true">⚙</span>Scoring rules</a>
         </nav>
-        <div class="workspace"><span class="private-dot"></span><div><strong>Private workspace</strong><small>Scorekeeper access</small></div></div>
+        <div class="workspace" data-admin-only hidden><span class="private-dot"></span><div><strong>Admin workspace</strong><small>Signed in as scorekeeper</small></div></div>
       </aside>
       <div class="surface">
         <header class="topbar">
-          <div class="breadcrumb"><span>Tournament desk</span><span aria-hidden="true">/</span><strong id="page-title">Overview</strong></div>
-          <div class="profile"><span aria-hidden="true">S</span><div><strong>Scorekeeper</strong><small>Admin</small></div></div>
+          <div class="breadcrumb">
+            <select id="tournament-picker" class="tournament-picker" aria-label="Tournament" disabled><option>Loading…</option></select>
+            <span aria-hidden="true">/</span><strong id="page-title">Overview</strong>
+          </div>
+          <button type="button" class="button small admin-access" id="admin-access" data-action="admin">Admin sign in</button>
         </header>
         <main id="main" tabindex="-1"><p class="loading" role="status">Loading tournament…</p></main>
       </div>

@@ -1,7 +1,7 @@
 import { colours, emptyTournament } from './tournament.mjs';
 
 export function sampleTournament() {
-  const state = { ...emptyTournament(), name: 'The Touchline Cup', sample: true };
+  const state = { ...emptyTournament(), name: 'CPL Demo', sample: true };
   const rosters = [
     ['Northside FC', ['Ethan Brooks', 'Mateo Reed', 'Liam Hudson', 'Jude Parker', 'Theo Morgan', 'Isaac Moore']],
     ['Eastfield Athletic', ['Riley Stone', 'Nico James', 'Hugo Lane', 'Max O’Connor', 'Jacob Ellis', 'Owen Ford']],
@@ -24,13 +24,13 @@ export function sampleTournament() {
     return datePart + 'T' + hour;
   };
   const confirmed = (home, away, homeGoals, awayGoals, days, hour) => ({
-    home: 't' + home, away: 't' + away, kickoff: kickoff(days, hour), pitch: 'Pitch 1',
+    home: 't' + home, away: 't' + away, kickoff: kickoff(days, hour),
     report: { homeGoals, awayGoals, players: {
-      ['p' + home + '-0']: { goals: homeGoals, tackles: 1 },
-      ['p' + home + '-1']: { tackles: home + 2, interceptions: 2, blocks: 1 },
+      ['p' + home + '-0']: { goals: homeGoals, defense: 1 },
+      ['p' + home + '-1']: { defense: home + 5 },
       ['p' + home + '-2']: { saves: 3 + home },
-      ['p' + away + '-0']: { goals: awayGoals, tackles: 1 },
-      ['p' + away + '-1']: { tackles: away + 1, interceptions: 2, blocks: 2 },
+      ['p' + away + '-0']: { goals: awayGoals, defense: 1 },
+      ['p' + away + '-1']: { defense: away + 5 },
       ['p' + away + '-2']: { saves: 2 + away },
     } },
   });
@@ -40,9 +40,9 @@ export function sampleTournament() {
     confirmed(4, 5, 2, 0, -5, '09:00'),
     confirmed(0, 2, 2, 0, -4, '09:00'),
     confirmed(1, 4, 1, 1, -4, '11:00'),
-    { home: 't0', away: 't3', kickoff: kickoff(2, '09:30'), pitch: 'Pitch 1', report: null },
-    { home: 't1', away: 't5', kickoff: kickoff(2, '11:00'), pitch: 'Pitch 1', report: null },
-    { home: 't2', away: 't4', kickoff: kickoff(3, '10:00'), pitch: 'Pitch 2', report: null },
+    { home: 't0', away: 't3', kickoff: kickoff(2, '09:30'), report: null },
+    { home: 't1', away: 't5', kickoff: kickoff(2, '11:00'), report: null },
+    { home: 't2', away: 't4', kickoff: kickoff(3, '10:00'), report: null },
   ].map((fixture, index) => ({ ...fixture, id: 'f' + index, duration: 60, history: [], draft: null }));
   return state;
 }

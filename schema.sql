@@ -1,0 +1,16 @@
+CREATE TABLE IF NOT EXISTS tournaments (
+  id TEXT PRIMARY KEY NOT NULL,
+  revision INTEGER NOT NULL,
+  state TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  token_hash TEXT PRIMARY KEY NOT NULL,
+  expires BIGINT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS admin_attempts (
+  client TEXT PRIMARY KEY NOT NULL,
+  attempts INTEGER NOT NULL,
+  expires BIGINT NOT NULL
+);
