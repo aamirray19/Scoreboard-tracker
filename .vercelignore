@@ -1,6 +1,7 @@
 .git/
 .env*
 *.sqlite*
+supabase-import.sql
 *.jpeg
 *.jpg
 *.png

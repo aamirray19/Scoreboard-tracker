@@ -1,5 +1,6 @@
 *.sqlite
 *.sqlite-*
+/supabase-import.sql
 .edge-test/
 .npm-cache/
 node_modules/
